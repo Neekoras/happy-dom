@@ -1921,6 +1921,53 @@ describe('HTMLParser', () => {
 			);
 		});
 
+		it('Keeps template rows inside a table and its sections.', () => {
+			const template = '<template><tr><td>x</td></tr></template>';
+			const html = `<table>${template}<thead>${template}</thead><tbody>${template}</tbody><tfoot>${template}</tfoot></table>`;
+
+			document.body.innerHTML = html;
+
+			expect(document.body.innerHTML).toBe(html);
+			expect(document.body.querySelector('tr')).toBeNull();
+			expect(document.body.querySelector('template')!.content.firstElementChild!.tagName).toBe(
+				'TR'
+			);
+		});
+
+		it('Keeps template cells separate from the other cells in a row.', () => {
+			const html =
+				'<table><tbody><tr><template><td>x</td></template><td>y</td></tr></tbody></table>';
+
+			document.body.innerHTML = html;
+
+			expect(document.body.innerHTML).toBe(html);
+			expect(document.body.querySelector('tr')!.cells.length).toBe(1);
+		});
+
+		it('Keeps a template of columns inside a column group.', () => {
+			const html = '<table><colgroup><template><col></template></colgroup></table>';
+
+			document.body.innerHTML = html;
+
+			expect(document.body.innerHTML).toBe(html);
+		});
+
+		it('Parses template rows outside a table without allowing rows after the template.', () => {
+			document.body.innerHTML =
+				'<div><template><tr><td>x</td></tr></template><tr><td>y</td></tr></div>';
+
+			expect(document.body.innerHTML).toBe('<div><template><tr><td>x</td></tr></template>y</div>');
+		});
+
+		it('Keeps script and style text in the corresponding elements inside a table.', () => {
+			const html =
+				'<table><tbody><style>td{}</style><script type="text/plain">x</script></tbody></table>';
+
+			document.body.innerHTML = html;
+
+			expect(document.body.innerHTML).toBe(html);
+		});
+
 		it('Moves invalid elements inside <table> as elements before table', () => {
 			const result = new HTMLParser(window).parse(
 				`<table><div><tr><th>Test 1</th><td>Test 2</td><td>Test 3</td></tr></div></table>`

@@ -560,6 +560,7 @@ export default class HTMLParser {
 			} else if (
 				!this.isTemplateDocumentFragment &&
 				config?.permittedParents &&
+				parentLowerTagName !== 'template' &&
 				!config.permittedParents.includes(parentLowerTagName!)
 			) {
 				// <thead>, <tbody> and <tfoot> are only allowed as children of <table>.
