@@ -38,8 +38,7 @@ import type EventTarget from '../../src/event/EventTarget.js';
 import EventPhaseEnum from '../../src/event/EventPhaseEnum.js';
 import { PerformanceEntry, PerformanceObserver } from 'perf_hooks';
 import { URLSearchParams } from 'url';
-import Stream from 'stream';
-import { ReadableStream } from 'stream/web';
+import { ReadableStream, TransformStream, WritableStream } from 'stream/web';
 import SVGElementConfig from '../../src/config/SVGElementConfig.js';
 
 const PLATFORM =
@@ -613,7 +612,7 @@ describe('BrowserWindow', () => {
 
 	describe('get WritableStream()', () => {
 		it('Returns the WritableStream class.', () => {
-			expect(window.WritableStream).toBe(Stream.Writable);
+			expect(window.WritableStream).toBe(WritableStream);
 		});
 	});
 
@@ -625,8 +624,36 @@ describe('BrowserWindow', () => {
 
 	describe('get TransformStream()', () => {
 		it('Returns the TransformStream class.', () => {
-			expect(window.TransformStream).toBe(Stream.Transform);
+			expect(window.TransformStream).toBe(TransformStream);
 		});
+	});
+
+	it('Transforms chunks and closes the destination when piping window streams.', async () => {
+		const chunks: number[] = [];
+		const close = vi.fn();
+		const source = new window.ReadableStream<number>({
+			start(controller) {
+				controller.enqueue(1);
+				controller.enqueue(2);
+				controller.close();
+			}
+		});
+		const transform = new window.TransformStream<number, number>({
+			transform(chunk, controller) {
+				controller.enqueue(chunk * 2);
+			}
+		});
+		const destination = new window.WritableStream<number>({
+			write(chunk) {
+				chunks.push(chunk);
+			},
+			close
+		});
+
+		await source.pipeThrough(transform).pipeTo(destination);
+
+		expect(chunks).toEqual([2, 4]);
+		expect(close).toHaveBeenCalledTimes(1);
 	});
 
 	describe('eval()', () => {
