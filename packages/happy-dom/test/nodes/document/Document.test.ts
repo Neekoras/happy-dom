@@ -641,6 +641,25 @@ describe('Document', () => {
 	});
 
 	describe('get activeElement()', () => {
+		it('Does not restore focus when a removed select or form is reinserted.', () => {
+			for (const tagName of ['select', 'form']) {
+				const element = document.createElement(tagName);
+				let focusCount = 0;
+				element.tabIndex = 0;
+				element.addEventListener('focus', () => focusCount++);
+				document.body.append(element);
+				element.focus();
+				expect(document.activeElement).toBe(element);
+
+				element.remove();
+				document.body.append(element);
+				expect(document.activeElement === document.body).toBe(true);
+
+				element.focus();
+				expect(focusCount).toBe(2);
+			}
+		});
+
 		it('Returns the currently active element.', () => {
 			const div = document.createElement('div');
 			const span = document.createElement('span');
