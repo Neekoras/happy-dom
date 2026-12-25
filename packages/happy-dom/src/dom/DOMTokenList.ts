@@ -153,7 +153,10 @@ export default class DOMTokenList {
 	 * Get value.
 	 */
 	public get value(): string {
-		return this[PropertySymbol.ownerElement].getAttribute(this[PropertySymbol.attributeName]) || '';
+		return (
+			this[PropertySymbol.ownerElement].getAttributeNS(null, this[PropertySymbol.attributeName]) ||
+			''
+		);
 	}
 
 	/**
@@ -328,7 +331,8 @@ export default class DOMTokenList {
 	 */
 	public [PropertySymbol.getTokenList](): string[] {
 		const attributeValue =
-			this[PropertySymbol.ownerElement].getAttribute(this[PropertySymbol.attributeName]) ?? '';
+			this[PropertySymbol.ownerElement].getAttributeNS(null, this[PropertySymbol.attributeName]) ??
+			'';
 
 		const cache = this[PropertySymbol.cache];
 

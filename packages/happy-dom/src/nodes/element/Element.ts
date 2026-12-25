@@ -16,6 +16,7 @@ import Event from '../../event/Event.js';
 import NodeTypeEnum from '../node/NodeTypeEnum.js';
 import type IHTMLElementTagNameMap from '../../config/IHTMLElementTagNameMap.js';
 import type ISVGElementTagNameMap from '../../config/ISVGElementTagNameMap.js';
+import type SVGAnimatedString from '../../svg/SVGAnimatedString.js';
 import type IChildNode from '../child-node/IChildNode.js';
 import type INonDocumentTypeChildNode from '../child-node/INonDocumentTypeChildNode.js';
 import type IParentNode from '../parent-node/IParentNode.js';
@@ -346,7 +347,7 @@ export default class Element
 	 *
 	 * @returns Class name.
 	 */
-	public get className(): string {
+	public get className(): string | SVGAnimatedString {
 		return this.getAttribute('class') || '';
 	}
 

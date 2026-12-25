@@ -504,6 +504,24 @@ export default class HTMLElement extends Element {
 	/* eslint-enable jsdoc/require-jsdoc */
 
 	/**
+	 * Returns the HTML class name as a string.
+	 *
+	 * @returns Class name.
+	 */
+	public override get className(): string {
+		return <string>super.className;
+	}
+
+	/**
+	 * Sets the class name.
+	 *
+	 * @param className Class name.
+	 */
+	public override set className(className: string) {
+		super.className = className;
+	}
+
+	/**
 	 * Returns access key.
 	 *
 	 * @returns Access key.

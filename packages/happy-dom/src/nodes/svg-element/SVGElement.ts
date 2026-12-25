@@ -1,5 +1,6 @@
 import CSSStyleDeclaration from '../../css/declaration/CSSStyleDeclaration.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
+import SVGAnimatedString from '../../svg/SVGAnimatedString.js';
 import Element from '../element/Element.js';
 import type SVGSVGElement from '../svg-svg-element/SVGSVGElement.js';
 import type Event from '../../event/Event.js';
@@ -18,6 +19,7 @@ export default class SVGElement extends Element {
 	public [PropertySymbol.style]: CSSStyleDeclaration | null = null;
 
 	// Private properties
+	#className: SVGAnimatedString | null = null;
 	#dataset: DOMStringMap | null = null;
 
 	// Events
@@ -737,6 +739,25 @@ export default class SVGElement extends Element {
 	}
 
 	/* eslint-enable jsdoc/require-jsdoc */
+
+	/**
+	 * Returns the animated class name.
+	 *
+	 * @returns Animated class name.
+	 */
+	public override get className(): SVGAnimatedString {
+		if (!this.#className) {
+			this.#className = new SVGAnimatedString(
+				PropertySymbol.illegalConstructor,
+				this[PropertySymbol.window],
+				{
+					getAttribute: () => this.getAttributeNS(null, 'class'),
+					setAttribute: (value) => this.setAttribute('class', value)
+				}
+			);
+		}
+		return this.#className;
+	}
 
 	/**
 	 * Returns current translate.

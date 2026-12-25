@@ -34,6 +34,49 @@ describe('SVGElement', () => {
 		});
 	});
 
+	describe('get className()', () => {
+		it('Returns the same animated string as the class attribute changes.', () => {
+			const className = element.className;
+			expect(className).toBeInstanceOf(window.SVGAnimatedString);
+			expect(className.baseVal).toBe('');
+			expect(element.hasAttribute('class')).toBe(false);
+			element.setAttribute('class', 'chart');
+			element.classList.add('series');
+			expect(element.className).toBe(className);
+			expect(className.baseVal).toBe('chart series');
+			expect(className.animVal).toBe('chart series');
+			element.removeAttribute('class');
+			expect(className.baseVal).toBe('');
+			expect(className.animVal).toBe('');
+		});
+
+		it('Reflects baseVal writes in the attribute and class list without replacing the wrapper.', () => {
+			const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+			const list = group.classList;
+			group.className.baseVal = 'chart series';
+			expect(group.getAttribute('class')).toBe('chart series');
+			expect(list.contains('series')).toBe(true);
+			expect(Reflect.set(group, 'className', 'other')).toBe(false);
+			expect(group.className.animVal).toBe('chart series');
+		});
+
+		it('Reflects only the class attribute without a namespace.', () => {
+			const list = element.classList;
+			element.setAttributeNS('urn:test', 'class', 'foreign');
+			expect(element.className.baseVal).toBe('');
+			element.className.baseVal = 'chart';
+			expect(element.getAttributeNS(null, 'class')).toBe('chart');
+			expect(list.value).toBe('chart');
+			expect(list.contains('chart')).toBe(true);
+			list.add('series');
+			expect(element.className.animVal).toBe('chart series');
+			element.removeAttributeNS(null, 'class');
+			expect(list.value).toBe('');
+			expect(list.length).toBe(0);
+			expect(element.getAttributeNS('urn:test', 'class')).toBe('foreign');
+		});
+	});
+
 	for (const event of [
 		'abort',
 		'animationend',
