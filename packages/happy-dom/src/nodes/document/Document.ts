@@ -1302,15 +1302,69 @@ export default class Document extends Node {
 	}
 
 	/**
-	 * Returns <body> element.
+	 * Returns the first <body> or <frameset> child of the <html> element.
 	 *
 	 * @returns Element.
 	 */
 	public get body(): HTMLBodyElement {
 		const documentElement = this.documentElement;
-		return documentElement
-			? <HTMLBodyElement>ParentNodeUtility.getElementByTagName(documentElement, 'body')
-			: null!;
+		if (
+			documentElement?.[PropertySymbol.namespaceURI] !== NamespaceURI.html ||
+			documentElement[PropertySymbol.localName] !== 'html'
+		) {
+			return null!;
+		}
+		for (const child of documentElement[PropertySymbol.elementArray]) {
+			if (
+				child[PropertySymbol.namespaceURI] === NamespaceURI.html &&
+				(child[PropertySymbol.localName] === 'body' ||
+					child[PropertySymbol.localName] === 'frameset')
+			) {
+				return <HTMLBodyElement>child;
+			}
+		}
+		return null!;
+	}
+
+	/**
+	 * Replaces the document body or appends it if missing.
+	 *
+	 * @param value Body or frameset element.
+	 */
+	public set body(value: HTMLElement | null) {
+		const window = this[PropertySymbol.window];
+		if (value != null && !(value instanceof window.HTMLElement)) {
+			throw new window.TypeError(
+				"Failed to set the 'body' property on 'Document': Failed to convert value to 'HTMLElement'."
+			);
+		}
+		if (
+			!value ||
+			(value[PropertySymbol.localName] !== 'body' && value[PropertySymbol.localName] !== 'frameset')
+		) {
+			throw new window.DOMException(
+				"Failed to set the 'body' property on 'Document': The new body must be a 'BODY' or 'FRAMESET' element.",
+				DOMExceptionNameEnum.hierarchyRequestError
+			);
+		}
+
+		const documentElement = this.documentElement;
+		if (!documentElement) {
+			throw new window.DOMException(
+				"Failed to set the 'body' property on 'Document': No document element exists.",
+				DOMExceptionNameEnum.hierarchyRequestError
+			);
+		}
+
+		const body = this.body;
+		if (body === value) {
+			return;
+		}
+		if (body) {
+			documentElement.replaceChild(value, body);
+		} else {
+			documentElement.appendChild(value);
+		}
 	}
 
 	/**

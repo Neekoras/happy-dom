@@ -509,8 +509,62 @@ describe('Document', () => {
 	});
 
 	describe('get body()', () => {
+		it('Exposes the body accessor on the window Document prototype.', () => {
+			const descriptor = Object.getOwnPropertyDescriptor(window.Document.prototype, 'body');
+			const other = document.implementation.createHTMLDocument();
+			const body = other.createElement('body');
+
+			expect(descriptor?.enumerable).toBe(true);
+			expect(descriptor?.configurable).toBe(true);
+			expect(descriptor?.get?.call(document)).toBe(document.body);
+			descriptor?.set?.call(other, body);
+			expect(descriptor?.get?.call(other)).toBe(body);
+			expect(other.body).toBe(body);
+		});
+
 		it('Returns <body> element.', () => {
 			expect(document.body === document.children[0].children[1]).toBe(true);
+		});
+	});
+
+	describe('set body()', () => {
+		it('Replaces the body with a frameset and back.', () => {
+			const body = document.body;
+			const frameset = document.createElement('frameset');
+
+			document.body = frameset;
+			expect(document.body).toBe(frameset);
+			expect(body.parentNode).toBeNull();
+			document.body = body;
+			expect(document.body).toBe(body);
+			expect(frameset.parentNode).toBeNull();
+		});
+
+		it('Appends a missing body, ignoring nested body elements.', () => {
+			const body = document.body;
+			body.remove();
+			document.head.appendChild(document.createElement('body'));
+			expect(document.body).toBeNull();
+			document.body = body;
+			expect(document.documentElement.lastChild).toBe(body);
+		});
+
+		it('Preserves focus when assigned the current body.', () => {
+			const input = document.body.appendChild(document.createElement('input'));
+			input.focus();
+			const body = document.body;
+			document.body = body;
+			expect(document.activeElement).toBe(input);
+		});
+
+		it('Rejects invalid bodies and documents without a root element.', () => {
+			const body = document.body;
+			const empty = new window.Document();
+			expect(() => (document.body = document.createElement('div'))).toThrowError(
+				expect.objectContaining({ name: 'HierarchyRequestError' })
+			);
+			expect(() => (empty.body = body)).toThrowError(window.DOMException);
+			expect(document.body).toBe(body);
 		});
 	});
 

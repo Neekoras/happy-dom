@@ -63,6 +63,11 @@ export default class WindowContextClassExtender {
 		// Document
 		class Document extends DocumentImplementation {}
 		Document.prototype[PropertySymbol.window] = window;
+		// Libraries read the native body accessor directly from the window's Document prototype.
+		Object.defineProperty(Document.prototype, 'body', {
+			...Object.getOwnPropertyDescriptor(DocumentImplementation.prototype, 'body'),
+			enumerable: true
+		});
 		(<typeof Document>window.Document) = Document;
 
 		// HTMLDocument
