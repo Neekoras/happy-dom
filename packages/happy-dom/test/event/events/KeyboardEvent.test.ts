@@ -26,9 +26,22 @@ describe('KeyboardEvent', () => {
 	});
 
 	describe('getModifierState()', () => {
-		it('Returns true when Alt key is pressed', () => {
+		it('Returns true for Alt and false for AltGraph when only Alt is pressed', () => {
 			const event = new KeyboardEvent('keydown', { altKey: true });
 			expect(event.getModifierState('Alt')).toBe(true);
+			expect(event.getModifierState('AltGraph')).toBe(false);
+		});
+
+		it('Returns true for AltGraph and false for Alt when only AltGraph is pressed', () => {
+			const event = new KeyboardEvent('keydown', { modifierAltGraph: true });
+			expect(event.getModifierState('Alt')).toBe(false);
+			expect(event.getModifierState('AltGraph')).toBe(true);
+		});
+
+		it('Keeps the initial AltGraph state when the event init object changes', () => {
+			const eventInit = { modifierAltGraph: true };
+			const event = new KeyboardEvent('keydown', eventInit);
+			eventInit.modifierAltGraph = false;
 			expect(event.getModifierState('AltGraph')).toBe(true);
 		});
 
@@ -50,22 +63,23 @@ describe('KeyboardEvent', () => {
 		it('Returns false when modifier keys are not pressed', () => {
 			const event = new KeyboardEvent('keydown', {});
 			expect(event.getModifierState('Alt')).toBe(false);
+			expect(event.getModifierState('AltGraph')).toBe(false);
 			expect(event.getModifierState('Control')).toBe(false);
 			expect(event.getModifierState('Meta')).toBe(false);
 			expect(event.getModifierState('Shift')).toBe(false);
 		});
 
-		it('Is case-insensitive for modifier key names', () => {
+		it('Returns false for incorrectly capitalized modifier key names', () => {
 			const event = new KeyboardEvent('keydown', {
 				altKey: true,
 				ctrlKey: true,
 				metaKey: true,
+				modifierAltGraph: true,
 				shiftKey: true
 			});
-			expect(event.getModifierState('alt')).toBe(true);
-			expect(event.getModifierState('CONTROL')).toBe(true);
-			expect(event.getModifierState('Meta')).toBe(true);
-			expect(event.getModifierState('ShIfT')).toBe(true);
+			for (const key of ['alt', 'altgraph', 'CONTROL', 'meta', 'ShIfT']) {
+				expect(event.getModifierState(key), key).toBe(false);
+			}
 		});
 
 		it('Returns false for invalid modifier keys', () => {
