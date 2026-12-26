@@ -10,6 +10,7 @@ export default class CSSMeasurementConverter {
 	 * @param options Options.
 	 * @param options.window Owner window.
 	 * @param options.value Measurement (e.g. "10px", "10rem" or "10em").
+	 * @param [options.writingMode] Writing mode for logical dimensions.
 	 * @param options.rootFontSize Root font size in pixels.
 	 * @param options.parentFontSize Parent font size in pixels.
 	 * @param [options.parentSize] Parent size in pixels.
@@ -18,15 +19,25 @@ export default class CSSMeasurementConverter {
 	public static toPixels(options: {
 		window: BrowserWindow;
 		value: string;
+		writingMode?: string;
 		rootFontSize: string | number;
 		parentFontSize: string | number;
 		parentSize?: string | number | null;
 	}): number | null {
 		const value = parseFloat(options.value);
-		const unit = options.value.replace(value.toString(), '');
+		let unit = options.value.replace(value.toString(), '');
 
 		if (isNaN(value)) {
 			return null;
+		}
+
+		// There is no retractable browser UI, so all three viewport sizes coincide.
+		if (/^[sld]v/.test(unit)) {
+			unit = unit.slice(1);
+		}
+		if (unit === 'vi' || unit === 'vb') {
+			const vertical = /^(vertical|sideways)-/i.test(options.writingMode ?? '');
+			unit = (unit === 'vi') === vertical ? 'vh' : 'vw';
 		}
 
 		switch (unit) {

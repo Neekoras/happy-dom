@@ -25,7 +25,7 @@ import CSSVariableFormatter from '../property-manager/utilities/CSSVariableForma
 import type HTMLElement from '../../../nodes/html-element/HTMLElement.js';
 import type Node from '../../../nodes/node/Node.js';
 
-const CSS_MEASUREMENT_REGEXP = /[0-9.]+(px|rem|em|vw|vh|%|vmin|vmax|cm|mm|in|pt|pc|Q)/g;
+const CSS_MEASUREMENT_REGEXP = /[0-9.]+(px|rem|em|[sld]?v(?:[hwib]|min|max)|%|cm|mm|in|pt|pc|Q)/g;
 
 type IStyleAndElement = {
 	element: Element | ShadowRoot | Document | null;
@@ -227,8 +227,27 @@ export default class CSSComputedStyle {
 
 				Object.assign(cssVariables, rulesAndVariables.variables);
 
+				// Resolve the axes before converting logical viewport lengths, even if declared later.
+				const inheritedMode = propertyManager.properties['writing-mode'];
+				if (elementCSSText.includes('writing-mode')) {
+					// The value is inherited, but the parent's priority does not apply to the child.
+					if (inheritedMode) {
+						inheritedMode.important = false;
+					}
+					rules.sort(
+						(a, b) => Number(b.name === 'writing-mode') - Number(a.name === 'writing-mode')
+					);
+				}
+
 				for (const { name, value, important } of rules) {
-					const parsedValue = CSSVariableFormatter.resolveVariables(value.trim(), cssVariables);
+					let parsedValue = CSSVariableFormatter.resolveVariables(value.trim(), cssVariables);
+					if (name === 'writing-mode') {
+						if (parsedValue === 'inherit' || parsedValue === 'unset') {
+							parsedValue = inheritedMode?.value ?? 'horizontal-tb';
+						} else if (parsedValue === 'initial') {
+							parsedValue = 'horizontal-tb';
+						}
+					}
 
 					if (
 						parsedValue &&
@@ -246,6 +265,7 @@ export default class CSSComputedStyle {
 								const fontSize = propertyManager.properties['font-size'];
 								const parsedValue = this.parseMeasurementsInValue({
 									value: fontSize.value,
+									writingMode: propertyManager.properties['writing-mode']?.value,
 									rootFontSize,
 									parentFontSize,
 									parentSize: parentFontSize
@@ -262,6 +282,7 @@ export default class CSSComputedStyle {
 									if (property) {
 										property.value = this.parseMeasurementsInValue({
 											value: property.value,
+											writingMode: propertyManager.properties['writing-mode']?.value,
 											rootFontSize,
 											parentFontSize,
 
@@ -453,6 +474,7 @@ export default class CSSComputedStyle {
 	 *
 	 * @param options Options.
 	 * @param options.value Value.
+	 * @param options.writingMode Computed writing mode of this element.
 	 * @param options.rootFontSize Root font size.
 	 * @param options.parentFontSize Parent font size.
 	 * @param [options.parentSize] Parent width.
@@ -460,6 +482,7 @@ export default class CSSComputedStyle {
 	 */
 	private parseMeasurementsInValue(options: {
 		value: string;
+		writingMode?: string;
 		rootFontSize: string | number;
 		parentFontSize: string | number;
 		parentSize: string | number | null;
@@ -473,6 +496,7 @@ export default class CSSComputedStyle {
 				const valueInPixels = CSSMeasurementConverter.toPixels({
 					window: this.element[PropertySymbol.window],
 					value: match[0],
+					writingMode: options.writingMode,
 					rootFontSize: options.rootFontSize,
 					parentFontSize: options.parentFontSize,
 					parentSize: options.parentSize

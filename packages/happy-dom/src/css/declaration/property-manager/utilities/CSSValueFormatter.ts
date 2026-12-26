@@ -2,7 +2,7 @@ import CSSStringUtility from './CSSStringUtility.js';
 
 const COLOR_REGEXP = /^#([0-9a-fA-F]{3,4}){1,2}$|^(rgba?|hsla?)\((.*)\)$/;
 const LENGTH_REGEXP =
-	/^(0|[-+]?[0-9]*\.?[0-9]+)(in|cm|em|mm|pt|pc|px|ex|rem|vh|vw|ch|vw|vh|vmin|vmax|Q)$/;
+	/^(0|[-+]?[0-9]*\.?[0-9]+)(in|cm|em|mm|pt|pc|px|ex|rem|ch|[sld]?v(?:[hwib]|min|max)|Q)$/i;
 const PERCENTAGE_REGEXP = /^[-+]?[0-9]*\.?[0-9]+%$/;
 const DEGREE_REGEXP = /^[0-9]+deg$/;
 const URL_REGEXP = /^url\(\s*([^)]*)\s*\)$/;
@@ -187,7 +187,7 @@ export default class CSSValueFormatter {
 			if (isNaN(number)) {
 				return null;
 			}
-			const unit = match[2];
+			const unit = match[2].toLowerCase() === 'q' ? 'Q' : match[2].toLowerCase();
 			return `${Math.round(number * 1000000) / 1000000}${unit}`;
 		}
 		return null;

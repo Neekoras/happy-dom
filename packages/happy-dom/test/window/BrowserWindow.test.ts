@@ -1552,6 +1552,50 @@ describe('BrowserWindow', () => {
 			expect(computedStyle.color).toBe('red');
 		});
 
+		it('Resolves small, large and dynamic viewport lengths in stylesheets.', () => {
+			document.body.innerHTML = `
+				<style>div { height: 100dvh; width: 50svw; margin-left: 12.5lvmin; }</style>
+				<div></div>`;
+			const style = window.getComputedStyle(document.querySelector('div')!);
+
+			expect(style.height).toBe('768px');
+			expect(style.width).toBe('512px');
+			expect(style.marginLeft).toBe('96px');
+		});
+
+		it('Preserves viewport units on inline declarations and computes their pixel values.', () => {
+			const element = document.body.appendChild(document.createElement('div'));
+			for (const prefix of ['', 's', 'l', 'd']) {
+				for (const unit of ['vh', 'vw', 'vi', 'vb', 'vmin', 'vmax']) {
+					const length = `100${prefix}${unit}`;
+					element.style.width = length;
+					expect(element.style.width).toBe(length);
+					expect(window.getComputedStyle(element).width).toBe(
+						['vh', 'vb', 'vmin'].includes(unit) ? '768px' : '1024px'
+					);
+				}
+			}
+			element.style.width = '50DvH';
+			element.style.width = '20dsvh';
+			expect(element.style.width).toBe('50dvh');
+		});
+
+		it('Uses the element writing mode for logical viewport units regardless of declaration order.', () => {
+			const element = document.body.appendChild(document.createElement('div'));
+			element.style.cssText =
+				'width: 100dvi; height: 100svb; writing-mode: vertical-rl !important;';
+			const child = element.appendChild(document.createElement('div'));
+			child.style.width = '100lvi';
+
+			expect(window.getComputedStyle(element).width).toBe('768px');
+			expect(window.getComputedStyle(element).height).toBe('1024px');
+			expect(window.getComputedStyle(child).width).toBe('768px');
+			child.style.writingMode = 'horizontal-tb';
+			expect(window.getComputedStyle(child).width).toBe('1024px');
+			child.style.writingMode = 'unset';
+			expect(window.getComputedStyle(child).width).toBe('768px');
+		});
+
 		for (const measurement of [
 			{ value: '100vw', result: '1024px' },
 			{ value: '100vh', result: '768px' },

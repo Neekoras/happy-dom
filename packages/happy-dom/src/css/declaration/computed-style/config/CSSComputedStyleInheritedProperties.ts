@@ -35,5 +35,6 @@ export default {
 	widows: true,
 	'word-break': true,
 	'word-spacing': true,
-	'word-wrap': true
+	'word-wrap': true,
+	'writing-mode': true
 };
