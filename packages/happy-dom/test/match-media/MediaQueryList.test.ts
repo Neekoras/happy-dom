@@ -336,6 +336,43 @@ describe('MediaQueryList', () => {
 			).toBe(false);
 		});
 
+		it('Defaults "prefers-reduced-transparency" to "no-preference".', () => {
+			expect(window.matchMedia('(prefers-reduced-transparency)').matches).toBe(false);
+			expect(window.matchMedia('(prefers-reduced-transparency: reduce)').matches).toBe(false);
+			expect(window.matchMedia('(prefers-reduced-transparency: no-preference)').matches).toBe(true);
+			expect(window.matchMedia('(prefers-reduced-transparency: none)').matches).toBe(false);
+		});
+
+		it('Matches reduced transparency independently of reduced motion and other windows.', () => {
+			const defaultWindow = window;
+			window = new Window({
+				settings: { device: { prefersReducedTransparency: 'reduce' } }
+			});
+
+			expect(window.matchMedia('(prefers-reduced-transparency)').matches).toBe(true);
+			expect(window.matchMedia('(prefers-reduced-transparency: reduce)').matches).toBe(true);
+			expect(window.matchMedia('(prefers-reduced-transparency: no-preference)').matches).toBe(
+				false
+			);
+			expect(window.matchMedia('(prefers-reduced-transparency: none)').matches).toBe(false);
+			expect(window.matchMedia('(prefers-reduced-motion)').matches).toBe(false);
+			expect(
+				defaultWindow.matchMedia('(prefers-reduced-transparency: no-preference)').matches
+			).toBe(true);
+		});
+
+		it('Supports an explicit "no-preference" for transparency with reduced motion enabled.', () => {
+			window = new Window({
+				settings: {
+					device: { prefersReducedTransparency: 'no-preference', prefersReducedMotion: 'reduce' }
+				}
+			});
+
+			expect(window.matchMedia('(prefers-reduced-transparency)').matches).toBe(false);
+			expect(window.matchMedia('(prefers-reduced-transparency: no-preference)').matches).toBe(true);
+			expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
+		});
+
 		it('Handles "hover".', () => {
 			expect(new MediaQueryList({ window: window, media: '(hover)' }).matches).toBe(true);
 			expect(new MediaQueryList({ window: window, media: '(hover: invalid)' }).matches).toBe(false);

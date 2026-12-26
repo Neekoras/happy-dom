@@ -183,6 +183,8 @@ export default interface IBrowserSettings {
 	device: {
 		prefersColorScheme: string;
 		prefersReducedMotion: string;
+		/** Transparency preference: "no-preference" (default) or "reduce". */
+		prefersReducedTransparency: string;
 		mediaType: string;
 		forcedColors: string;
 	};

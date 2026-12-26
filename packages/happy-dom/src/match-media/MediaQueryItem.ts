@@ -226,6 +226,8 @@ export default class MediaQueryItem {
 					return true;
 				case 'prefers-reduced-motion':
 					return settings.device.prefersReducedMotion === 'reduce';
+				case 'prefers-reduced-transparency':
+					return settings.device.prefersReducedTransparency === 'reduce';
 				case 'forced-colors':
 					return settings.device.forcedColors === 'active';
 			}
@@ -259,6 +261,11 @@ export default class MediaQueryItem {
 				return rule.value === settings.device.prefersColorScheme;
 			case 'prefers-reduced-motion':
 				return rule.value === settings.device.prefersReducedMotion;
+			case 'prefers-reduced-transparency':
+				return (
+					(rule.value === 'no-preference' || rule.value === 'reduce') &&
+					rule.value === settings.device.prefersReducedTransparency
+				);
 			case 'forced-colors':
 				return (
 					(rule.value === 'none' || rule.value === 'active') &&

@@ -54,6 +54,7 @@ export default <IBrowserSettings>{
 	device: {
 		prefersColorScheme: 'light',
 		prefersReducedMotion: 'no-preference',
+		prefersReducedTransparency: 'no-preference',
 		mediaType: 'screen',
 		forcedColors: 'none'
 	},
