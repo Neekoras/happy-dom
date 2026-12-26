@@ -5,6 +5,9 @@ import type ICSSPropertyMap from '../types/ICSSPropertyMap.js';
 import CSSVariableFormatter from '../utilities/CSSVariableFormatter.js';
 
 const RECT_REGEXP = /^rect\((.*)\)$/i;
+const LOGICAL_SPACING_REGEXP = /^(?:padding|margin)-(?:block|inline)-(?:start|end)$/;
+const UNITLESS_NUMBER_REGEXP =
+	/^[\t\n\f\r ]*[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?[\t\n\f\r ]*$/i;
 const SPLIT_COMMA_SEPARATED_WITH_PARANTHESES_REGEXP = /,(?=(?:(?:(?!\))[\s\S])*\()|[^\(\)]*$)/; // Split on commas that are outside of parentheses
 const SPLIT_SPACE_SEPARATED_WITH_PARANTHESES_REGEXP = /\s+(?=(?:(?:(?!\))[\s\S])*\()|[^\(\)]*$)/; // Split on spaces that are outside of parentheses
 const WHITE_SPACE_GLOBAL_REGEXP = /\s+/gm;
@@ -102,7 +105,7 @@ const VISIBILITY = ['visible', 'hidden', 'collapse'];
  */
 export default class CSSPropertySetParser {
 	/**
-	 * Returns border collapse.
+	 * Returns a declaration for a property without a dedicated parser.
 	 *
 	 * @param name Name.
 	 * @param value Value.
@@ -114,6 +117,14 @@ export default class CSSPropertySetParser {
 		value: string,
 		important: boolean
 	): ICSSPropertyMap | null {
+		if (LOGICAL_SPACING_REGEXP.test(name)) {
+			// Only zero can stand in for a length without a unit. Keep percentages and
+			// functions on the normal path, including zeroes inside var() fallbacks.
+			const token = value.replace(/\/\*[\s\S]*?\*\//g, ' ');
+			if (UNITLESS_NUMBER_REGEXP.test(token)) {
+				return Number(token) === 0 ? { [name]: { value: '0px', important } } : null;
+			}
+		}
 		const parsedValue =
 			CSSVariableFormatter.getVariable(value) || CSSValueFormatter.getGlobal(value) || value;
 		return parsedValue ? { [name]: { value: parsedValue, important } } : null;

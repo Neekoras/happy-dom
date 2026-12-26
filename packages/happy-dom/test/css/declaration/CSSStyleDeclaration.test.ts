@@ -1638,6 +1638,53 @@ describe('CSSStyleDeclaration', () => {
 		});
 	});
 
+	describe('Logical padding and margin longhands', () => {
+		it('Serializes unitless zero with the same unit as physical padding.', () => {
+			element.style.paddingTop = '0';
+			element.style.paddingBlockStart = '0';
+			expect(element.style.paddingBlockStart).toBe('0px');
+			expect(element.style.paddingBlockStart).toBe(element.style.paddingTop);
+		});
+
+		it('Keeps priorities and distinguishes unitless zero from percentages.', () => {
+			const style = element.style;
+			for (const property of [
+				'padding-block-start',
+				'padding-block-end',
+				'padding-inline-start',
+				'padding-inline-end',
+				'margin-block-start',
+				'margin-block-end',
+				'margin-inline-start',
+				'margin-inline-end'
+			]) {
+				style.setProperty(property, '-.0', 'important');
+				expect(style.getPropertyValue(property)).toBe('0px');
+				expect(style.getPropertyPriority(property)).toBe('important');
+				style.setProperty(property, '0%');
+				expect(style.getPropertyValue(property)).toBe('0%');
+			}
+		});
+
+		it('Updates a retained style from the attribute without changing custom properties.', () => {
+			const style = element.style;
+			element.setAttribute('style', 'margin-inline-end: +0.0e3; --space: 0; opacity: 0');
+			expect(style.marginInlineEnd).toBe('0px');
+			expect(style.getPropertyValue('--space')).toBe('0');
+			expect(style.opacity).toBe('0');
+			element.setAttribute('style', 'margin-inline-end: -2em; padding-block-end: var(--space)');
+			expect(style.marginInlineEnd).toBe('-2em');
+			expect(style.paddingBlockEnd).toBe('var(--space)');
+		});
+
+		it('Rejects nonzero unitless numbers without clearing the previous declaration.', () => {
+			element.style.setProperty('padding-inline-end', '4px', 'important');
+			element.style.paddingInlineEnd = '1';
+			expect(element.style.paddingInlineEnd).toBe('4px');
+			expect(element.style.getPropertyPriority('padding-inline-end')).toBe('important');
+		});
+	});
+
 	describe('get paddingTop()', () => {
 		it('Returns style property.', () => {
 			const declaration = new CSSStyleDeclaration(PropertySymbol.illegalConstructor, window, {
