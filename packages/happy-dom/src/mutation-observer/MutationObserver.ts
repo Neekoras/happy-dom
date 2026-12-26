@@ -3,7 +3,12 @@ import type Node from '../nodes/node/Node.js';
 import type BrowserWindow from '../window/BrowserWindow.js';
 import type IMutationObserverInit from './IMutationObserverInit.js';
 import MutationObserverListener from './MutationObserverListener.js';
+import MutationObserverRegistry from './MutationObserverRegistry.js';
 import type MutationRecord from './MutationRecord.js';
+
+// Each target owns its direct registrations, including the callback, for its lifetime.
+// The weak key lets the whole cycle go when nothing else reaches the target.
+const registrations = new WeakMap<Node, Map<MutationObserver, MutationObserverListener>>();
 
 /**
  * The MutationObserver interface provides the ability to watch for changes being made to the DOM tree.
@@ -14,7 +19,7 @@ export default class MutationObserver {
 	// Injected by WindowContextClassExtender
 	protected declare [PropertySymbol.window]: BrowserWindow;
 	#callback: (records: MutationRecord[], observer: MutationObserver) => void;
-	#listeners: MutationObserverListener[] = [];
+	#listeners = new MutationObserverRegistry<MutationObserverListener>();
 	#destroyed: boolean = false;
 
 	/**
@@ -103,11 +108,28 @@ export default class MutationObserver {
 		/**
 		 * @see https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver/observe#reusing_mutationobservers
 		 */
-		for (const listener of this.#listeners) {
-			if (listener.target === target) {
-				listener.options = options;
-				return;
+		let listeners = registrations.get(target);
+		if (!listeners) {
+			listeners = new Map();
+			registrations.set(target, listeners);
+		}
+		const existing = listeners.get(this);
+		if (existing) {
+			// Update descendants without moving the target's registration behind other observers.
+			const wasSubtree = existing.mutationListener.options.subtree;
+			if (wasSubtree && !options.subtree) {
+				for (const child of target[PropertySymbol.nodeArray]) {
+					child[PropertySymbol.unobserveMutations](existing.mutationListener);
+				}
 			}
+			existing.options = options;
+			existing.mutationListener.options = options;
+			if (!wasSubtree && options.subtree) {
+				for (const child of target[PropertySymbol.nodeArray]) {
+					child[PropertySymbol.observeMutations](existing.mutationListener);
+				}
+			}
+			return;
 		}
 
 		const listener = new MutationObserverListener({
@@ -118,12 +140,9 @@ export default class MutationObserver {
 			target
 		});
 
-		this.#listeners.push(listener);
-
-		// Stores all observers on the window object, so that they can be disconnected when the window is closed.
-		if (!this[PropertySymbol.window][PropertySymbol.mutationObservers].includes(this)) {
-			this[PropertySymbol.window][PropertySymbol.mutationObservers].push(this);
-		}
+		listeners.set(this, listener);
+		this.#listeners.add(listener);
+		this[PropertySymbol.window][PropertySymbol.mutationObservers].add(this);
 
 		// Starts observing target node.
 		(<Node>target)[PropertySymbol.observeMutations](listener.mutationListener);
@@ -133,23 +152,14 @@ export default class MutationObserver {
 	 * Disconnects.
 	 */
 	public disconnect(): void {
-		if (this.#listeners.length === 0) {
-			return;
-		}
-
 		for (const listener of this.#listeners) {
-			(<Node>listener.target)[PropertySymbol.unobserveMutations](listener.mutationListener);
+			listener.target[PropertySymbol.unobserveMutations](listener.mutationListener);
+			registrations.get(listener.target)?.delete(this);
+			this.#listeners.delete(listener);
 			listener.destroy();
 		}
 
-		this.#listeners = [];
-
-		const mutationObservers = this[PropertySymbol.window][PropertySymbol.mutationObservers];
-		const index = mutationObservers.indexOf(this);
-
-		if (index !== -1) {
-			mutationObservers.splice(index, 1);
-		}
+		this[PropertySymbol.window][PropertySymbol.mutationObservers].delete(this);
 	}
 
 	/**

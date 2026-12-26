@@ -3,6 +3,7 @@ import type Document from '../../src/nodes/document/Document.js';
 import type MutationObserver from '../../src/mutation-observer/MutationObserver.js';
 import type MutationRecord from '../../src/mutation-observer/MutationRecord.js';
 import { beforeEach, describe, it, expect } from 'vitest';
+import { Session } from 'node:inspector/promises';
 
 describe('MutationObserver', () => {
 	let window: Window;
@@ -329,6 +330,75 @@ describe('MutationObserver', () => {
 			]);
 		});
 
+		it('Reuses a live registration without losing pending records or retaining old options.', () => {
+			const element = document.createElement('div');
+			const child = element.appendChild(document.createElement('span'));
+			const observer = new window.MutationObserver(() => {});
+			observer.observe(element, { attributes: true });
+			element.setAttribute('first', '1');
+			observer.observe(element, { childList: true, subtree: true });
+			element.setAttribute('second', '2');
+			child.append('child');
+			observer.observe(element, { attributes: true });
+			child.append('ignored');
+			expect(observer.takeRecords().map((record) => [record.type, record.attributeName])).toEqual([
+				['attributes', 'first'],
+				['childList', null]
+			]);
+		});
+
+		it('Keeps the callback order on the target when changing subtree observation.', async () => {
+			for (const subtree of [true, false]) {
+				const element = document.createElement('div');
+				const log: string[] = [];
+				const first = new window.MutationObserver(() => {
+					log.push('first');
+					second.disconnect();
+				});
+				const second = new window.MutationObserver(() => log.push('second'));
+				first.observe(element, { attributes: true, subtree: !subtree });
+				second.observe(element, { attributes: true });
+				first.observe(element, { attributes: true, subtree });
+				element.id = 'changed';
+				await Promise.resolve();
+				expect(log).toEqual(['first']);
+			}
+		});
+
+		it('Releases discarded targets while continuing to observe a live detached node.', async () => {
+			const records: MutationRecord[] = [];
+			const observer = new window.MutationObserver((changes) => records.push(...changes));
+			const retained = document.createElement('div');
+			observer.observe(retained, { attributes: true });
+			const discarded = Array.from({ length: 10 }, () => {
+				const element = document.createElement('div');
+				document.body.appendChild(element);
+				observer.observe(element, { childList: true, subtree: true });
+				element.remove();
+				return new WeakRef(element);
+			});
+
+			await collectGarbage();
+			expect(discarded.every((reference) => !reference.deref())).toBe(true);
+			retained.setAttribute('attr', 'value');
+			await Promise.resolve();
+			expect(records).toHaveLength(1);
+			expect(records[0].target).toBe(retained);
+			observer.disconnect();
+		});
+
+		it('Releases a discarded observer and target even if the callback captures the target.', async () => {
+			const references = (() => {
+				const element = document.createElement('div');
+				const observer = new window.MutationObserver(() => element.remove());
+				observer.observe(element, { attributes: true });
+				return [new WeakRef(element), new WeakRef(observer)];
+			})();
+
+			await collectGarbage();
+			expect(references.map((reference) => reference.deref())).toEqual([undefined, undefined]);
+		});
+
 		it('Continues delivering mutations after the listener closure is no longer externally referenced.', async () => {
 			const records: MutationRecord[] = [];
 			const div = document.createElement('div');
@@ -338,6 +408,7 @@ describe('MutationObserver', () => {
 			observer.observe(div, { attributes: true });
 			// Dereference observer — only internal MutationObserverListener holds the callback
 			observer = null;
+			await collectGarbage();
 			div.setAttribute('attr1', 'value1');
 			div.setAttribute('attr2', 'value2');
 
@@ -366,6 +437,19 @@ describe('MutationObserver', () => {
 			await new Promise((resolve) => setTimeout(resolve, 1));
 
 			expect(records).toEqual([]);
+		});
+
+		it('Disconnects every observer when closing the window.', async () => {
+			const element = document.createElement('div');
+			const observers = Array.from({ length: 4 }, () => {
+				const observer = new window.MutationObserver(() => {});
+				observer.observe(element, { attributes: true });
+				return observer;
+			});
+
+			await window.happyDOM.close();
+			element.setAttribute('attr', 'value');
+			expect(observers.map((observer) => observer.takeRecords().length)).toEqual([0, 0, 0, 0]);
 		});
 
 		it('Disconnects the observer when closing window.', async () => {
@@ -451,3 +535,15 @@ describe('MutationObserver', () => {
 		});
 	});
 });
+
+/** Forces collection after the current job stops keeping new weak references alive. */
+async function collectGarbage(): Promise<void> {
+	await new Promise<void>((resolve) => setImmediate(resolve));
+	const session = new Session();
+	session.connect();
+	try {
+		await session.post('HeapProfiler.collectGarbage');
+	} finally {
+		session.disconnect();
+	}
+}

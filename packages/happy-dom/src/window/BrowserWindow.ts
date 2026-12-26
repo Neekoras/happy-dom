@@ -77,6 +77,7 @@ import IntersectionObserverEntry from '../intersection-observer/IntersectionObse
 import Location from '../location/Location.js';
 import MediaQueryList from '../match-media/MediaQueryList.js';
 import type MutationObserver from '../mutation-observer/MutationObserver.js';
+import MutationObserverRegistry from '../mutation-observer/MutationObserverRegistry.js';
 import MutationRecord from '../mutation-observer/MutationRecord.js';
 import MimeType from '../navigator/MimeType.js';
 import MimeTypeArray from '../navigator/MimeTypeArray.js';
@@ -845,7 +846,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 
 	// Used for tracking capture event listeners to improve performance when they are not used.
 	// See EventTarget class.
-	public [PropertySymbol.mutationObservers]: MutationObserver[] = [];
+	public [PropertySymbol.mutationObservers] = new MutationObserverRegistry<MutationObserver>();
 	public readonly [PropertySymbol.readyStateManager]: DocumentReadyStateManager;
 	public [PropertySymbol.location]: Location;
 	public [PropertySymbol.history]: History;
@@ -2982,15 +2983,9 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 
 		(<boolean>this.closed) = true;
 
-		const mutationObservers = this[PropertySymbol.mutationObservers];
-
-		for (const mutationObserver of mutationObservers) {
-			if (mutationObserver[PropertySymbol.destroy]) {
-				mutationObserver[PropertySymbol.destroy]();
-			}
+		for (const mutationObserver of this[PropertySymbol.mutationObservers]) {
+			mutationObserver[PropertySymbol.destroy]();
 		}
-
-		this[PropertySymbol.mutationObservers] = [];
 
 		for (const webSocket of this[PropertySymbol.openWebSockets]) {
 			webSocket[PropertySymbol.destroy]();
